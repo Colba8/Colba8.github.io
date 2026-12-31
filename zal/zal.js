@@ -128,7 +128,6 @@
     const f = FLAT[i]; if (!f) return;
     cur = i;
     $('#barCase').textContent = `Часть ${f.part.roman} · ${f.part.title}`;
-    $('#barTc').textContent = `${pretty(f.d) || 'дата не указана'}${f.p ? ' · ' + f.p : ''}`;
     $('#prog').style.width = ((i + 1) / FLAT.length * 100).toFixed(2) + '%';
     document.title = `${f.t} — Театр теней`;
     moveRuler(f);
@@ -190,11 +189,11 @@
     const b = el('div', 'doc-b');
     lines.forEach((l) => { const p = el('p'); p.innerHTML = l.innerHTML; b.appendChild(p); });
     const h = el('div', 'doc-h');
-    h.innerHTML = `<span>Документ</span><span>${esc(head).slice(0, 90)}</span><span>${lines.length} стр. — развернуть</span>`;
+    h.innerHTML = `<span>Документ</span><span>${esc(head)}</span><span>читать полностью</span>`;
     box.append(h, b);
     box.addEventListener('click', () => {
       box.classList.toggle('open');
-      h.querySelector('span:last-child').textContent = box.classList.contains('open') ? 'свернуть' : `${lines.length} стр. — развернуть`;
+      h.querySelector('span:last-child').textContent = box.classList.contains('open') ? 'свернуть' : 'читать полностью';
     });
     return box;
   }
@@ -339,10 +338,19 @@
   /* ─────────── размер текста, клавиши ─────────── */
   function applyFs() {
     document.documentElement.style.setProperty('--fs', (store.fs || 19.5) + 'px');
+    document.documentElement.style.setProperty('--ui', (store.ui || 14) + 'px');
     document.documentElement.style.setProperty('--measure', (store.measure || 66) + 'ch');
   }
-  realEl('#btnPlus').addEventListener('click', () => { store.fs = Math.min(30, (store.fs || 19.5) + 0.5); save(); applyFs(); });
-  realEl('#btnMinus').addEventListener('click', () => { store.fs = Math.max(14, (store.fs || 19.5) - 0.5); save(); applyFs(); });
+  realEl('#btnPlus').addEventListener('click', () => {
+    store.fs = Math.min(30, (store.fs || 19.5) + 0.5);
+    store.ui = Math.min(17, (store.ui || 14) + 0.5);
+    save(); applyFs();
+  });
+  realEl('#btnMinus').addEventListener('click', () => {
+    store.fs = Math.max(14, (store.fs || 19.5) - 0.5);
+    store.ui = Math.max(13, (store.ui || 14) - 0.5);
+    save(); applyFs();
+  });
   const narrower = () => { store.measure = Math.max(40, (store.measure || 66) - 6); save(); applyFs(); };
   const wider = () => { store.measure = Math.min(132, (store.measure || 66) + 6); save(); applyFs(); };
   realEl('#btnNarrow').addEventListener('click', narrower);
