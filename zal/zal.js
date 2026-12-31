@@ -1,5 +1,5 @@
 /* Зал «Театр теней» — экранный способ читать роман.
-   Ни листа, ни полей, ни фолио: хронологическая шкала, приборная полоса, дело и поиск. */
+   Ни листа, ни полей, ни фолио: шкала по тексту, приборная полоса, дело и поиск. */
 (() => {
   const SRC = 'data/';
   const $ = (s) => document.querySelector(s);
@@ -52,45 +52,68 @@
     return s;
   };
 
+  /* ─────────── шкала: линейна по тексту, от сцены 0 до сцены 120 ─────────── */
+  let wired = false;
+  function rulerY(i) {
+    const n = FLAT.length;
+    return 24 + (n > 1 ? i / (n - 1) : 0) * ((ruler.clientHeight || 700) - 48);
+  }
+
   function buildRuler() {
-    const known = FLAT.map((f) => f.ts).filter((v) => v != null);
-    const t0 = Math.min(...known), t1 = Math.max(...known);
+    const firstOf = new Map();
+    for (const f of FLAT) if (!firstOf.has(f.part)) firstOf.set(f.part, f);
     ruler.textContent = '';
-    ruler.dataset.t0 = t0; ruler.dataset.t1 = t1;
-    const H = () => ruler.clientHeight || 700;
-    const y = (ts) => 24 + ((ts - t0) / (t1 - t0 || 1)) * (H() - 48);
     ruler.appendChild(el('div', 'rail'));
-    const years = new Set(FLAT.filter((f) => f.d).map((f) => +String(f.d).slice(-4)));
-    for (const yy of [...years].sort()) {
-      const t = el('div', 'yr'); t.style.top = Math.round(y(d2ts(yy, 1, 1))) + 'px';
-      const l = el('div', 'yrl', String(yy)); l.style.top = t.style.top;
-      if (y(d2ts(yy, 1, 1)) > 30) ruler.append(t, l);
-    }
-    // границы частей: по первой сцене части (в порядке романа)
-    for (const p of BOOK.parts) {
-      const first = FLAT.find((f) => f.part === p);
-      if (!first) continue;
-      const ts = first.ts == null ? t0 : first.ts;
-      const line = el('div', 'pb'); line.style.top = Math.round(y(ts)) + 'px';
-      const num = el('div', 'pn', p.roman); num.style.top = line.style.top;
-      num.title = `Часть ${p.roman} · ${p.title}`;
-      ruler.append(line, num);
-    }
-    // деления сцен; залёт во времени (сцена раньше начала своей части) — призрачное деление
+    ruler.appendChild(Object.assign(el('div', 'fill'), { id: 'railFill' }));
+
+    // деления сцен: одна сцена — одно деление, без дат и без вылетов за шкалу
+    const frag = document.createDocumentFragment();
     for (const f of FLAT) {
-      const ts = f.ts == null ? t0 : f.ts;
-      const first = FLAT.find((x) => x.part === f.part);
-      const t = el('div', 'tick' + (first && f.ts != null && f.ts < (first.ts || 0) ? ' ghost' : ''));
-      t.style.top = Math.round(y(ts)) + 'px';
+      const t = el('div', 'tick');
+      t.style.top = Math.round(rulerY(f.i)) + 'px';
       t.dataset.i = f.i;
-      ruler.appendChild(t);
+      frag.appendChild(t);
     }
-    ruler.appendChild(Object.assign(el('div', 'now'), { id: 'now' }));
+    ruler.appendChild(frag);
+
+    // границы частей: слева — номер части, справа от оси — год её начала.
+    // год подписывается там, где он меняется: повторять «1947» четыре раза подряд — шум
+    const GAP = 16;
+    let lastPn = -1e9, lastYr = -1e9, lastYear = '';
+    for (const p of BOOK.parts) {
+      const first = firstOf.get(p);
+      if (!first) continue;
+      const y = Math.round(rulerY(first.i));
+      const line = el('div', 'pb'); line.style.top = y + 'px';
+      ruler.appendChild(line);
+      if (y - lastPn >= GAP) {
+        const num = el('div', 'pn', p.roman);
+        num.style.top = y + 'px';
+        num.dataset.roman = p.roman;
+        num.title = `Часть ${p.roman} · ${p.title}`;
+        ruler.appendChild(num);
+        lastPn = y;
+      }
+      const yr = first.d ? String(first.d).slice(-4) : '';
+      if (yr && yr !== lastYear && y - lastYr >= GAP) {
+        const l = el('div', 'yrl', yr);
+        l.style.top = y + 'px';
+        l.dataset.roman = p.roman;
+        l.title = `Часть ${p.roman} · ${p.title} · начинается в ${yr} году`;
+        ruler.appendChild(l);
+        lastYr = y;
+      }
+      if (yr) lastYear = yr;
+    }
+
+    if (FLAT[cur]) moveRuler(FLAT[cur]);
+    if (wired) return;
+    wired = true;
     ruler.addEventListener('mousemove', (e) => {
-      const t = e.target.closest('.tick,.pb,.pn');
+      const t = e.target.closest('.tick,.pb,.pn,.yrl');
       if (!t) return hideTip();
       if (t.dataset.i == null) {
-        const p = BOOK.parts.find((x) => x.roman === (t.dataset.roman || t.textContent.trim()));
+        const p = BOOK.parts.find((x) => x.roman === t.dataset.roman);
         if (p) showTip(e, `<b>Часть ${p.roman}</b> · ${esc(p.title)}<br>${esc(p.dates || '')}`);
         return;
       }
@@ -101,11 +124,11 @@
     ruler.addEventListener('mouseleave', hideTip);
     ruler.addEventListener('click', (e) => {
       const t = e.target.closest('.tick'); if (t) return go(+t.dataset.i);
+      // клик в любом месте шкалы — ближайшая сцена
       const r = ruler.getBoundingClientRect();
-      const ts = t0 + ((e.clientY - r.top) - 24) / ((H() - 48) || 1) * (t1 - t0);
-      let best = 0, bd = 1e9;
-      FLAT.forEach((f) => { const d = Math.abs((f.ts == null ? t0 : f.ts) - ts); if (d < bd) { bd = d; best = f.i; } });
-      go(best);
+      const n = FLAT.length;
+      const k = Math.round(((e.clientY - r.top) - 24) / (((ruler.clientHeight || 700) - 48) || 1) * (n - 1));
+      go(Math.max(0, Math.min(n - 1, k)));
     });
     addEventListener('resize', () => buildRuler());
   }
@@ -113,12 +136,9 @@
   function hideTip() { tip.classList.remove('on'); }
 
   function moveRuler(f) {
-    const t0 = +ruler.dataset.t0, t1 = +ruler.dataset.t1;
-    const y = (ts) => 26 + ((ts - t0) / (t1 - t0 || 1)) * ((ruler.clientHeight || 700) - 52);
-    const ts = f.ts == null ? t0 : f.ts;
-    const now = $('#now');
-    if (!now) return;
-    now.style.top = Math.round(y(ts)) + 'px';
+    const y = Math.round(rulerY(f.i));
+    const fill = realEl('#railFill');
+    if (fill) fill.style.height = Math.max(0, y - 24) + 'px';   // пройденная часть — тусклее маркера
     ruler.querySelectorAll('.tick.cur').forEach((x) => x.classList.remove('cur'));
     const t = ruler.querySelector(`.tick[data-i="${f.i}"]`); if (t) t.classList.add('cur');
   }
