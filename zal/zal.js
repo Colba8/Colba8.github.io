@@ -33,10 +33,12 @@
   addEventListener('hashchange', route);
   function route() {
     if (!FLAT.length) return;
+    if (/^#\/fin\b/.test(location.hash || '')) return openFinal();
     const m = (location.hash || '').match(/#\/r\/(\d+)/);
     openScene(m ? Math.min(+m[1], FLAT.length - 1) : 0);
   }
   const go = (i, q) => { hitQ = q || ''; location.hash = `#/r/${Math.max(0, Math.min(i, FLAT.length - 1))}`; };
+  const goFin = () => { location.hash = '#/fin'; };
 
   /* ─────────── шкала времени ─────────── */
   const d2ts = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1940, 0, 1)) / 86400000;
@@ -158,8 +160,11 @@
     reader.textContent = '';
     const slate = el('div', 'slate');
     slate.innerHTML =
-      `<div class="r1"><span>Часть ${esc(f.part.roman)}</span><span class="ch">Глава ${esc(f.ch.n)}</span>` +
-      `<span class="ch">${esc(f.ch.t)}</span><span class="ch">${f.si === 0 ? 'начало главы' : 'сцена ' + (f.si + 1)}</span></div>` +
+      '<div class="r1">' +
+        `<span>Часть ${esc(f.part.roman)}</span>` +
+        `<span class="ch">Глава ${esc(f.ch.n)}</span>` +
+        (f.si === 0 ? '' : `<span class="ch ct">${esc(f.ch.t)}</span>`) +
+        `<span class="ch">${f.si === 0 ? 'начало главы' : 'сцена ' + (f.si + 1)}</span></div>` +
       `<div class="r2"><h1>${esc(f.t)}</h1><span class="when">${esc(pretty(f.d) || '')}${f.p ? ' · ' + esc(f.p) : ''}</span></div>`;
     reader.appendChild(slate);
 
@@ -186,13 +191,13 @@
           '<span class="ar">←</span><span class="lb">назад</span>' +
           '<span class="ti">' + (prev ? esc(prev.t) : 'начало романа') + '</span></button>' +
         '<button class="fn toc"><span class="ar">↑</span><span class="lb">содержание</span></button>' +
-        '<button class="fn next"' + (next ? '' : ' disabled') + '>' +
+        '<button class="fn next">' +
           '<span class="ar">→</span><span class="lb">' + (next ? 'продолжить' : 'конец романа') + '</span>' +
-          '<span class="ti">' + (next ? esc(next.t) : 'дальше сцен нет') + '</span></button>' +
+          '<span class="ti">' + (next ? esc(next.t) : 'спасибо за чтение') + '</span></button>' +
       '</div>' +
       '<div class="fn-n">сцена ' + (i + 1) + ' из ' + FLAT.length + ' · конец сцены</div>';
     foot.querySelector('.prev').addEventListener('click', () => { if (prev) go(i - 1); });
-    foot.querySelector('.next').addEventListener('click', () => { if (next) go(i + 1); });
+    foot.querySelector('.next').addEventListener('click', () => { if (next) go(i + 1); else goFin(); });
     foot.querySelector('.toc').addEventListener('click', () => openPanel('toc'));
     reader.appendChild(foot);
 
@@ -200,6 +205,57 @@
     if (!hitQ) plane.scrollTop = 0;
     requestAnimationFrame(() => reader.parentElement.classList.add('in'));
     if (hitQ) highlight(hitQ);
+  }
+
+  /* ─────────── после романа: занавес, спасибо и «поделиться» ─────────── */
+  function openFinal() {
+    cur = FLAT.length - 1;
+    hitQ = '';
+    reader.textContent = '';
+    realEl('#barCase').textContent = 'Конец романа';
+    realEl('#prog').style.width = '100%';
+    document.title = 'Конец романа — Театр теней';
+    markEnd();
+    const box = el('div', 'fin');
+    box.innerHTML =
+      '<div class="thread" aria-hidden="true"></div>' +
+      '<h1 class="mk">Конец</h1>' +
+      `<p class="sub">роман в восьми частях · ${FLAT.length} сцена · 1946–1949</p>` +
+      '<p class="words">Спасибо за чтение. Дальше — только сам роман: ' +
+        'его можно начать сначала или передать тому, кому он нужен.</p>' +
+      '<div class="tools">' +
+        '<button class="tool" id="btnShare">Поделиться</button>' +
+        '<button class="tool" id="btnAgain">Начать сначала</button>' +
+        '<button class="tool" id="btnLast">← К последней сцене</button>' +
+      '</div>' +
+      '<p class="note" id="finNote"></p>';
+    reader.appendChild(box);
+    realEl('#btnShare').addEventListener('click', share);
+    realEl('#btnAgain').addEventListener('click', () => go(0));
+    realEl('#btnLast').addEventListener('click', () => go(FLAT.length - 1));
+    plane.scrollTop = 0;
+    reader.parentElement.classList.remove('in');
+    requestAnimationFrame(() => reader.parentElement.classList.add('in'));
+  }
+
+  /* заливка шкалы до конца, маркер снят */
+  function markEnd() {
+    const fill = realEl('#railFill');
+    if (fill) fill.style.height = Math.max(0, (ruler.clientHeight || 700) - 48) + 'px';
+    ruler.querySelectorAll('.tick.cur').forEach((x) => x.classList.remove('cur'));
+  }
+
+  async function share() {
+    const url = location.origin + location.pathname;
+    const note = realEl('#finNote');
+    const say = (t) => { if (note) note.textContent = t; };
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Театр теней — Дмитрий Ильин', text: 'Роман в восьми частях', url }); say('спасибо'); }
+      catch (e) { /* человек закрыл окно — ничего не случилось */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(url); say('ссылка скопирована: ' + url); }
+    catch (e) { say(url); }
   }
 
   function docPanel(node) {
@@ -286,6 +342,12 @@
         list.forEach((f) => pbody.appendChild(sceneRow(f, `${esc(pretty(f.d) || '')}${f.p ? ' · ' + esc(f.p) : ''}`)));
       });
     });
+    pbody.appendChild(el('div', 'gh', 'После романа'));
+    const fin = el('div', 'row');
+    fin.innerHTML = `<span class="k">${FLAT.length}</span><span class="t">Конец романа</span>` +
+      `<span class="m">спасибо и «поделиться»</span>`;
+    fin.addEventListener('click', () => { closePanel(); goFin(); });
+    pbody.appendChild(fin);
   }
   function tabBtns(pairs) {
     tabs.innerHTML = '';
@@ -361,6 +423,20 @@
     document.documentElement.style.setProperty('--ui', (store.ui || 14) + 'px');
     document.documentElement.style.setProperty('--measure', (store.measure || 66) + 'ch');
   }
+  /* ─────────── тема: тёмная и светлая, с запоминанием ─────────── */
+  function applyTheme() {
+    const light = store.theme === 'light';
+    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+    const b = realEl('#btnTheme');
+    if (b) {
+      b.textContent = light ? '☾' : '☀';
+      b.title = light ? 'тёмная тема (клавиша t)' : 'светлая тема (клавиша t)';
+    }
+  }
+  const flipTheme = () => { store.theme = store.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); };
+  realEl('#btnTheme').addEventListener('click', flipTheme);
+  applyTheme();
+
   realEl('#btnPlus').addEventListener('click', () => {
     store.fs = Math.min(30, (store.fs || 19.5) + 0.5);
     store.ui = Math.min(17, (store.ui || 14) + 0.5);
@@ -386,6 +462,7 @@
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') return;
     if (e.key === 'c' || e.key === 'C') return openPanel('toc');
     if (e.key === 'd' || e.key === 'D') return openPanel('deal', 'chrono');
+    if (e.key === 't' || e.key === 'T') return flipTheme();
     if (e.key === '[') { e.preventDefault(); return narrower(); }
     if (e.key === ']') { e.preventDefault(); return wider(); }
     if (e.key === '-' || e.key === '_') { e.preventDefault(); return realEl('#btnMinus').click(); }

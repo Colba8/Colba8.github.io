@@ -10,9 +10,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Oranienbaum&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <script>
   /* Вход из-за печатной машинки: зал проявляется из света.
-     Флаг ставим до первой отрисовки, чтобы не мигнуло тёмным. */
+     Флаг ставим до первой отрисовки, чтобы не мигнуло тёмным.
+     Здесь же — светлая тема из памяти: тоже до первой отрисовки. */
   (function(){
     var q = location.search, h = location.hash;
+    /* тема: хранится рядом с прочими настройками зала */
+    var th = 'dark';
+    try{ th = (JSON.parse(localStorage.getItem('teatr:zal:v1')) || {}).theme || 'dark'; }catch(e){}
+    document.documentElement.setAttribute('data-theme', th === 'light' ? 'light' : 'dark');
     var on = /[?&]enter=1/.test(q) || h === '#enter';
     try{
       if(!on) on = sessionStorage.getItem('tw_leaving') === '1';
@@ -36,6 +41,31 @@
   --f-ui:'Inter',system-ui,sans-serif;
   --f-doc:'Courier Prime','Courier New',monospace;
   --fs:19.5px; --lh:1.78; --measure:66ch; --ruler:118px; --bar:54px; --ui:14px;
+  /* цвета, которые в светлой теме переворачиваются */
+  --barbg1:#14161b; --barbg2:#101114;
+  --rulerbg1:#12141a; --rulerbg2:#0e0f12;
+  --hover:#1c2028; --fnbg:#171b22; --sunken:#12151a; --tipbg:#1b1f27;
+  --tick:#454a55; --yrl:#bdb7ab;
+  --docbg1:#171b22; --docbg2:#14171d; --docink:#cdd3dc;
+  --fill1:rgba(217,164,65,.10); --fill2:rgba(217,164,65,.46);
+  --strong:#fff;
+  color-scheme:dark;
+}
+/* светлая тема: то же устройство зала, но днём */
+html[data-theme="light"]{
+  --board:#f5f3ee; --board-2:#eceae2; --panel:#fffdf9; --panel-2:#f1eee6;
+  --ink:#1b1a17; --ink-2:#3b3830; --dim:#6b675f; --faint:#a6a196;
+  --svc:#5f5b52;
+  --amber:#8a5f0c; --amber-2:#a06f10; --amber-dim:#8a6410;
+  --line:#e2ded4; --line-2:#c7c1b4;
+  --barbg1:#efebe2; --barbg2:#f8f6f1;
+  --rulerbg1:#efece3; --rulerbg2:#f6f4ee;
+  --hover:#eae6dc; --fnbg:#eae6dc; --sunken:#fffefb; --tipbg:#fffdf9;
+  --tick:#b5afa2; --yrl:#6b675f;
+  --docbg1:#f4f1e8; --docbg2:#efece2; --docink:#2c2a24;
+  --fill1:rgba(138,95,12,.12); --fill2:rgba(138,95,12,.40);
+  --strong:#000;
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -45,7 +75,7 @@ body{background:var(--board);color:var(--ink);font-family:var(--f-text);
 /* ─────────── приборная полоса ─────────── */
 .bar{display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);
   font-family:var(--f-ui);font-size:var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--svc);
-  background:linear-gradient(180deg,#14161b,#101114);white-space:nowrap;overflow:hidden}
+  background:linear-gradient(180deg,var(--barbg1),var(--barbg2));white-space:nowrap;overflow:hidden}
 .bar>*{flex:0 0 auto}
 .bar .mark{font-family:var(--f-disp);font-size:18px;letter-spacing:.04em;color:var(--ink);text-transform:none}
 .bar .case{color:var(--amber);letter-spacing:.13em}
@@ -63,22 +93,22 @@ body{background:var(--board);color:var(--ink);font-family:var(--f-text);
 
 /* ─────────── сцена: шкала + плоскость ─────────── */
 .stage{display:grid;grid-template-columns:var(--ruler) minmax(0,1fr);min-height:0}
-.ruler{position:relative;border-right:1px solid var(--line);background:linear-gradient(90deg,#12141a,#0e0f12);cursor:pointer}
+.ruler{position:relative;border-right:1px solid var(--line);background:linear-gradient(90deg,var(--rulerbg1),var(--rulerbg2));cursor:pointer}
 /* шкала линейна по тексту: от первой сцены к последней, без привязки к датам */
 .ruler .rail{position:absolute;left:56px;top:24px;bottom:24px;width:1px;background:var(--line-2)}
 .ruler .fill{position:absolute;left:55px;top:24px;width:3px;height:0;border-radius:2px;
-  background:linear-gradient(180deg,rgba(217,164,65,.10),rgba(217,164,65,.46));
+  background:linear-gradient(180deg,var(--fill1),var(--fill2));
   pointer-events:none;transition:height .38s cubic-bezier(.4,0,.2,1)}
-.ruler .yrl{position:absolute;left:74px;font-family:var(--f-doc);font-size:12.5px;color:#bdb7ab;
+.ruler .yrl{position:absolute;left:74px;font-family:var(--f-doc);font-size:12.5px;color:var(--yrl);
   letter-spacing:.02em;transform:translateY(-8px)}
 .ruler .pb{position:absolute;left:36px;width:20px;height:1px;background:var(--line-2)}
 .ruler .pn{position:absolute;left:0;width:32px;text-align:right;font-family:var(--f-ui);font-size:12.5px;
   letter-spacing:.02em;color:var(--ink-2);transform:translateY(-7px)}
-.ruler .tick{position:absolute;left:50px;width:14px;height:1px;background:#454a55;transition:background .15s}
+.ruler .tick{position:absolute;left:50px;width:14px;height:1px;background:var(--tick);transition:background .15s}
 .ruler .tick:hover{background:var(--amber-2)}
 .ruler .tick.cur{left:44px;width:28px;height:2px;background:var(--amber-2);
   box-shadow:0 0 12px rgba(240,193,105,.8),0 0 3px rgba(240,193,105,.9)}
-.tip{position:fixed;z-index:60;max-width:290px;padding:8px 10px;background:#1b1f27;border:1px solid var(--line-2);
+.tip{position:fixed;z-index:60;max-width:290px;padding:8px 10px;background:var(--tipbg);border:1px solid var(--line-2);
   border-radius:4px;font-family:var(--f-ui);font-size:var(--ui);line-height:1.5;color:var(--ink-2);
   box-shadow:0 12px 30px rgba(0,0,0,.55);pointer-events:none;opacity:0;transition:opacity .12s}
 .tip.on{opacity:1}
@@ -89,9 +119,10 @@ body{background:var(--board);color:var(--ink);font-family:var(--f-text);
 .slate{position:sticky;top:0;z-index:5;padding:16px 0 12px;margin-bottom:6px;
   background:var(--board);}
 .slate::after{content:'';position:absolute;left:0;right:0;top:100%;height:20px;pointer-events:none;
-  background:linear-gradient(180deg,var(--board),rgba(14,15,18,0));}
-.slate .r1{display:flex;gap:14px;align-items:baseline;font-family:var(--f-ui);font-size:var(--ui);
+  background:linear-gradient(180deg,var(--board),transparent);}
+.slate .r1{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-family:var(--f-ui);font-size:var(--ui);
   letter-spacing:.18em;text-transform:uppercase;color:var(--svc);margin-bottom:7px}
+.slate .r1 > span{white-space:nowrap}
 .slate .r1 .ch{color:var(--ink-2)}
 .slate .r2{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
 .slate .r2 h1{font-family:var(--f-disp);font-weight:400;font-size:calc(var(--fs) * 1.62);line-height:1.06;
@@ -99,8 +130,10 @@ body{background:var(--board);color:var(--ink);font-family:var(--f-text);
 .slate .r2 .when{margin-left:auto;font-family:var(--f-doc);font-size:var(--ui);color:var(--amber);white-space:nowrap;
   letter-spacing:.02em}
 @media(max-width:620px){
+  .slate .r1{letter-spacing:.12em;font-size:calc(var(--ui) - 1px)}
+  .slate .r1 .ct{display:none}
   .slate .r2 h1{font-size:calc(var(--fs) * 1.34)}
-  .slate .r2 .when{margin-left:0;font-size:calc(var(--ui) - 1px)}
+  .slate .r2 .when{margin-left:0;flex-basis:100%;font-size:calc(var(--ui) - 1px)}
 }
 .addr{font-family:var(--f-doc);font-size:var(--ui);color:var(--svc);margin:0 0 2.1rem;letter-spacing:.01em}
 .addr .lbl{color:var(--amber-dim);letter-spacing:.14em;font-size:calc(var(--ui) - 1px);margin-right:8px;text-transform:uppercase}
@@ -109,13 +142,13 @@ body{background:var(--board);color:var(--ink);font-family:var(--f-text);
   hyphens:none;overflow-wrap:break-word}
 .plane .p em{color:var(--ink-2)}
 .plane .p em.f{color:var(--ink-2)}
-.plane .p b{color:#fff;font-weight:700}
+.plane .p b{color:var(--strong);font-weight:700}
 .tr{font-style:normal;color:var(--dim);font-size:.84em;letter-spacing:.01em}
 .addr .tr{color:var(--dim);font-size:.95em}
 .doc-b .tr{color:var(--dim);font-size:.92em}
-.seam{height:1px;margin:3.1rem 0;background:linear-gradient(90deg,rgba(38,42,49,0),var(--line-2) 22%,var(--line-2) 78%,rgba(38,42,49,0))}
+.seam{height:1px;margin:3.1rem 0;background:linear-gradient(90deg,transparent,var(--line-2) 22%,var(--line-2) 78%,transparent)}
 .doc{margin:2.2rem 0;border:1px solid var(--line-2);border-left:2px solid var(--amber-dim);border-radius:3px;
-  background:linear-gradient(180deg,#171b22,#14171d);cursor:pointer}
+  background:linear-gradient(180deg,var(--docbg1),var(--docbg2));cursor:pointer}
 .doc-h{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 12px;align-items:baseline;
   padding:9px 14px;border-bottom:1px solid var(--line);
   font-family:var(--f-ui);font-size:calc(var(--ui) - 1px);letter-spacing:.2em;text-transform:uppercase;color:var(--amber-dim)}
@@ -126,17 +159,17 @@ body{background:var(--board);color:var(--ink);font-family:var(--f-text);
   .doc-h span:nth-child(2){grid-column:1/-1;order:3}
 }
 .doc-b{position:relative;max-height:264px;overflow:hidden;padding:12px 14px 14px;
-  font-family:var(--f-doc);font-size:13px;line-height:1.62;color:#cdd3dc}
+  font-family:var(--f-doc);font-size:13px;line-height:1.62;color:var(--docink)}
 .doc-b::after{content:'';position:absolute;left:0;right:0;bottom:0;height:64px;
-  background:linear-gradient(180deg,rgba(20,23,29,0),#14171d)}
+  background:linear-gradient(180deg,transparent,var(--docbg2))}
 .doc.open .doc-b{max-height:none}
 .doc.open .doc-b::after{display:none}
 .doc-b p{margin:0 0 .32em;white-space:pre-wrap}
 .doc-b em{color:var(--amber);font-style:normal}
-.doc-b b{color:#fff}
+.doc-b b{color:var(--strong)}
 .in .reader>*{animation:fade .42s ease both}
 @keyframes fade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-mark.hit{background:rgba(217,164,65,.26);color:#fff;border-bottom:1px solid var(--amber-dim)}
+mark.hit{background:rgba(217,164,65,.26);color:var(--strong);border-bottom:1px solid var(--amber-dim)}
 
 /* ─────────── конец сцены: куда идти дальше ─────────── */
 .footnav{margin:3.4rem 0 0;padding-top:20px;border-top:1px solid var(--line);font-family:var(--f-ui)}
@@ -145,7 +178,7 @@ mark.hit{background:rgba(217,164,65,.26);color:#fff;border-bottom:1px solid var(
   background:none;border:1px solid var(--line-2);border-radius:3px;padding:11px 14px;cursor:pointer;
   color:var(--svc);font:inherit;font-size:calc(var(--ui) - 1px);letter-spacing:.18em;text-transform:uppercase;
   transition:color .25s,border-color .25s,background .25s}
-.footnav .fn:hover:not(:disabled){color:var(--amber-2);border-color:var(--amber-dim);background:#171b22}
+.footnav .fn:hover:not(:disabled){color:var(--amber-2);border-color:var(--amber-dim);background:var(--fnbg)}
 .footnav .fn:disabled{opacity:.3;cursor:default}
 .footnav .fn .ar{font-family:var(--f-doc);font-size:16px;letter-spacing:0;line-height:1}
 .footnav .fn .lb{letter-spacing:.18em}
@@ -160,6 +193,27 @@ mark.hit{background:rgba(217,164,65,.26);color:#fff;border-bottom:1px solid var(
   .footnav .fn.prev,.footnav .fn.next{flex:1 1 46%}
   .footnav .fn.toc{order:3;flex:1 1 100%;min-width:0}
   .footnav .fn{padding:10px 12px}
+}
+
+/* ─────────── после романа: занавес и что дальше ─────────── */
+.fin{min-height:calc(100vh - var(--bar) - 150px);display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;padding:8vh 0 4vh}
+.fin .thread{width:1px;height:54px;background:linear-gradient(180deg,transparent,var(--amber-dim));margin-bottom:28px}
+.fin .mk{font-family:var(--f-disp);font-weight:400;font-size:calc(var(--fs) * 2.3);line-height:1.06;
+  letter-spacing:.16em;text-indent:.16em;text-transform:uppercase;color:var(--ink);margin:0}
+.fin .sub{margin:16px 0 0;font-family:var(--f-ui);font-size:var(--ui);letter-spacing:.18em;
+  text-transform:uppercase;color:var(--svc)}
+.fin .words{max-width:46ch;margin:32px 0 0;font-size:var(--fs);line-height:var(--lh);color:var(--ink-2)}
+.fin .tools{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:36px 0 0}
+.fin button.tool{font-family:var(--f-ui);font-size:calc(var(--ui) - 1px);letter-spacing:.18em;text-transform:uppercase;
+  color:var(--svc);background:none;border:1px solid var(--line-2);border-radius:3px;padding:11px 17px;cursor:pointer;
+  transition:color .25s,border-color .25s,background .25s}
+.fin button.tool:hover{color:var(--amber-2);border-color:var(--amber-dim);background:var(--fnbg)}
+.fin .note{margin:16px 0 0;min-height:1.3em;font-family:var(--f-ui);font-size:calc(var(--ui) - 1px);color:var(--svc);
+  overflow-wrap:anywhere}
+@media(max-width:620px){
+  .fin{min-height:calc(100vh - var(--bar) - 120px);padding:6vh 0 3vh}
+  .fin .mk{font-size:calc(var(--fs) * 1.6)}
 }
 
 /* ─────────── панель (содержание · дело · поиск) ─────────── */
@@ -179,12 +233,12 @@ mark.hit{background:rgba(217,164,65,.26);color:#fff;border-bottom:1px solid var(
 .tabs button{background:none;border:0;border-bottom:1px solid transparent;color:var(--svc);padding:6px 10px;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit}
 .tabs button.on{color:var(--amber);border-color:var(--amber)}
 .pbody{overflow-y:auto;overflow-x:hidden;padding:8px 14px 24px;font-family:var(--f-ui);font-size:var(--ui)}
-.pbody .q{width:100%;background:#12151a;border:1px solid var(--line-2);border-radius:3px;color:var(--ink);
+.pbody .q{width:100%;background:var(--sunken);border:1px solid var(--line-2);border-radius:3px;color:var(--ink);
   font-family:var(--f-text);font-size:15px;padding:10px 12px;outline:none}
 .pbody .q:focus{border-color:var(--amber-dim)}
 .row{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:baseline;padding:7px 8px;border-radius:3px;
   cursor:pointer;color:var(--ink-2)}
-.row:hover{background:#1c2028;color:var(--ink)}
+.row:hover{background:var(--hover);color:var(--ink)}
 .row .k{font-family:var(--f-doc);font-size:calc(var(--ui) - 1px);color:var(--svc);text-align:right}
 .row .t{font-family:var(--f-text);font-size:14.5px}
 .row .m{font-family:var(--f-doc);font-size:calc(var(--ui) - 1px);color:var(--svc);white-space:nowrap;overflow:hidden;
@@ -195,12 +249,12 @@ mark.hit{background:rgba(217,164,65,.26);color:#fff;border-bottom:1px solid var(
 .gh:first-child{border-top:0;margin-top:0;padding-top:4px}
 .gh.sub{color:var(--svc);border-top:0;padding:11px 8px 2px;letter-spacing:.14em;font-size:calc(var(--ui) - 1px)}
 .res{padding:11px 8px;border-bottom:1px solid var(--line);cursor:pointer}
-.res:hover{background:#1c2028}
+.res:hover{background:var(--hover)}
 .res .rh{display:flex;gap:10px;align-items:baseline;font-family:var(--f-ui);font-size:calc(var(--ui) - 1px);letter-spacing:.1em;
   text-transform:uppercase;color:var(--amber-dim)}
 .res .rh .n{font-family:var(--f-doc);color:var(--svc);letter-spacing:0;text-transform:none}
 .res .rx{font-family:var(--f-text);font-size:13.6px;line-height:1.55;color:var(--ink-2);margin-top:5px}
-.res .rx mark{background:rgba(217,164,65,.22);color:#fff}
+.res .rx mark{background:rgba(217,164,65,.22);color:var(--strong)}
 .empty{color:var(--svc);padding:20px 8px;font-family:var(--f-text);font-size:var(--ui)}
 @media(max-width:860px){
   /* шкала остаётся, но узкой: без подписей, только ось, деления и маркер */
@@ -234,9 +288,16 @@ html[data-enter] .prog{ animation: barIn .9s ease-out .34s both; }
 .bar .back:hover{ color:var(--amber-2); border-color:var(--amber-dim); }
 @media(max-width:860px){ .bar .back span{display:none} }
 @media(max-width:640px){
-  .bar{gap:6px;padding:0 8px}
+  /* приборная полоса на телефоне: всё, что нужно под рукой, должно поместиться */
+  .bar{gap:4px;padding:0 6px;font-size:12px;letter-spacing:.06em}
+  .bar .mark{font-size:14px}
+  .bar button{padding:6px 6px}
   .bar .back{padding:5px 8px;margin:0}
   .bar #btnMinus, .bar #btnPlus, .bar .arrow{display:none}
+}
+@media(max-width:480px){
+  /* на узком экране имя романа живёт на заглавной и в содержании, а полосе нужна ширина */
+  .bar .mark{display:none}
 }
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
@@ -255,6 +316,7 @@ html[data-enter] .prog{ animation: barIn .9s ease-out .34s both; }
   <button id="btnToc">Содержание</button>
   <button id="btnDeal">Дело</button>
   <button id="btnFind">Поиск</button>
+  <button id="btnTheme" title="светлая тема (клавиша t)" aria-label="тема: тёмная и светлая">☀</button>
   <button id="btnMinus" title="меньше кегль">A−</button>
   <button id="btnPlus" title="больше кегль">A+</button>
   <button id="btnNarrow" class="arrow" title="уже колонка (клавиша [)">⇤</button>
