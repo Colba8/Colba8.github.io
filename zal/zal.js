@@ -1,0 +1,346 @@
+/* Зал «Театр теней» — экранный способ читать роман.
+   Ни листа, ни полей, ни фолио: хронологическая шкала, приборная полоса, дело и поиск. */
+(() => {
+  const SRC = 'data/';
+  const $ = (s) => document.querySelector(s);
+  const el = (t, c, txt) => { const n = document.createElement(t); if (c) n.className = c; if (txt != null) n.textContent = txt; return n; };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const N = (v) => (v == null ? '' : v);
+
+  let BOOK = null, FLAT = [], IDX = [], cache = {};
+  let cur = 0, hitQ = '';
+  const LS = 'teatr:zal:v1';
+  const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch {} };
+
+  const plane = $('#plane'), reader = $('#reader'), ruler = $('#ruler'), tip = $('#tip');
+  const realEl = (s) => document.querySelector(s);
+
+  /* ─────────── загрузка ─────────── */
+  Promise.all([fetch(SRC + 'book.json').then((r) => r.json()), fetch('search.json').then((r) => r.json())])
+    .then(([b, idx]) => {
+      BOOK = b; IDX = idx.scenes;
+      FLAT = [];
+      b.parts.forEach((p) => p.chapters.forEach((ch) => ch.scenes.forEach((sc, si) => {
+        const x = IDX[FLAT.length] || {};
+        FLAT.push(Object.assign({}, x, sc, { ts: x.ts, d: x.d || sc.d, p: x.p || sc.p, x: x.x || '', part: p, ch, si, i: FLAT.length }));
+      })));
+      buildRuler();
+      applyFs();
+      route();
+    });
+
+  addEventListener('hashchange', route);
+  function route() {
+    if (!FLAT.length) return;
+    const m = (location.hash || '').match(/#\/r\/(\d+)/);
+    openScene(m ? Math.min(+m[1], FLAT.length - 1) : 0);
+  }
+  const go = (i, q) => { hitQ = q || ''; location.hash = `#/r/${Math.max(0, Math.min(i, FLAT.length - 1))}`; };
+
+  /* ─────────── шкала времени ─────────── */
+  const d2ts = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1940, 0, 1)) / 86400000;
+  const MONS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const pretty = (s) => {
+    s = String(s || '').trim();
+    let m;
+    if ((m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/))) return `${+m[1]} ${MONS[+m[2] - 1]} ${m[3]}`;
+    if ((m = s.match(/^(\d{2})-(\d{2})\.(\d{2})\.(\d{4})$/))) return `${+m[1]}–${+m[2]} ${MONS[+m[3] - 1]} ${m[4]}`;
+    if ((m = s.match(/^(\d{2})\.(\d{2})-(\d{2})\.(\d{2})\.(\d{4})$/))) return `${+m[1]} ${MONS[+m[2] - 1]} — ${+m[3]} ${MONS[+m[4] - 1]} ${m[5]}`;
+    if ((m = s.match(/^(\d{2})\.(\d{4})$/))) return `${MONS[+m[1] - 1]} ${m[2]}`;
+    if ((m = s.match(/^(\d{4})$/))) return m[1];
+    return s;
+  };
+
+  function buildRuler() {
+    const known = FLAT.map((f) => f.ts).filter((v) => v != null);
+    const t0 = Math.min(...known), t1 = Math.max(...known);
+    ruler.textContent = '';
+    ruler.dataset.t0 = t0; ruler.dataset.t1 = t1;
+    const H = () => ruler.clientHeight || 700;
+    const y = (ts) => 24 + ((ts - t0) / (t1 - t0 || 1)) * (H() - 48);
+    ruler.appendChild(el('div', 'rail'));
+    const years = new Set(FLAT.filter((f) => f.d).map((f) => +String(f.d).slice(-4)));
+    for (const yy of [...years].sort()) {
+      const t = el('div', 'yr'); t.style.top = Math.round(y(d2ts(yy, 1, 1))) + 'px';
+      const l = el('div', 'yrl', String(yy)); l.style.top = t.style.top;
+      if (y(d2ts(yy, 1, 1)) > 30) ruler.append(t, l);
+    }
+    // границы частей: по первой сцене части (в порядке романа)
+    for (const p of BOOK.parts) {
+      const first = FLAT.find((f) => f.part === p);
+      if (!first) continue;
+      const ts = first.ts == null ? t0 : first.ts;
+      const line = el('div', 'pb'); line.style.top = Math.round(y(ts)) + 'px';
+      const num = el('div', 'pn', p.roman); num.style.top = line.style.top;
+      num.title = `Часть ${p.roman} · ${p.title}`;
+      ruler.append(line, num);
+    }
+    // деления сцен; залёт во времени (сцена раньше начала своей части) — призрачное деление
+    for (const f of FLAT) {
+      const ts = f.ts == null ? t0 : f.ts;
+      const first = FLAT.find((x) => x.part === f.part);
+      const t = el('div', 'tick' + (first && f.ts != null && f.ts < (first.ts || 0) ? ' ghost' : ''));
+      t.style.top = Math.round(y(ts)) + 'px';
+      t.dataset.i = f.i;
+      ruler.appendChild(t);
+    }
+    ruler.appendChild(Object.assign(el('div', 'now'), { id: 'now' }));
+    ruler.addEventListener('mousemove', (e) => {
+      const t = e.target.closest('.tick,.pb,.pn');
+      if (!t) return hideTip();
+      if (t.dataset.i == null) {
+        const p = BOOK.parts.find((x) => x.roman === (t.dataset.roman || t.textContent.trim()));
+        if (p) showTip(e, `<b>Часть ${p.roman}</b> · ${esc(p.title)}<br>${esc(p.dates || '')}`);
+        return;
+      }
+      const f = FLAT[+t.dataset.i];
+      showTip(e, `<b>Часть ${f.part.roman}</b> · глава ${f.ch.n} «${esc(f.ch.t)}»<br>${esc(f.t)}<br>` +
+        `${esc(pretty(f.d) || '—')}${f.p ? ' · ' + esc(f.p) : ''}`);
+    });
+    ruler.addEventListener('mouseleave', hideTip);
+    ruler.addEventListener('click', (e) => {
+      const t = e.target.closest('.tick'); if (t) return go(+t.dataset.i);
+      const r = ruler.getBoundingClientRect();
+      const ts = t0 + ((e.clientY - r.top) - 24) / ((H() - 48) || 1) * (t1 - t0);
+      let best = 0, bd = 1e9;
+      FLAT.forEach((f) => { const d = Math.abs((f.ts == null ? t0 : f.ts) - ts); if (d < bd) { bd = d; best = f.i; } });
+      go(best);
+    });
+    addEventListener('resize', () => buildRuler());
+  }
+  function showTip(e, html) { tip.innerHTML = html; tip.classList.add('on'); tip.style.left = Math.min(e.clientX + 16, innerWidth - 310) + 'px'; tip.style.top = Math.max(8, e.clientY - 12) + 'px'; }
+  function hideTip() { tip.classList.remove('on'); }
+
+  function moveRuler(f) {
+    const t0 = +ruler.dataset.t0, t1 = +ruler.dataset.t1;
+    const y = (ts) => 26 + ((ts - t0) / (t1 - t0 || 1)) * ((ruler.clientHeight || 700) - 52);
+    const ts = f.ts == null ? t0 : f.ts;
+    const now = $('#now');
+    if (!now) return;
+    now.style.top = Math.round(y(ts)) + 'px';
+    ruler.querySelectorAll('.tick.cur').forEach((x) => x.classList.remove('cur'));
+    const t = ruler.querySelector(`.tick[data-i="${f.i}"]`); if (t) t.classList.add('cur');
+  }
+
+  /* ─────────── сцена ─────────── */
+  async function openScene(i) {
+    const f = FLAT[i]; if (!f) return;
+    cur = i;
+    $('#barCase').textContent = `Часть ${f.part.roman} · ${f.part.title}`;
+    $('#barTc').textContent = `${pretty(f.d) || 'дата не указана'}${f.p ? ' · ' + f.p : ''}`;
+    $('#prog').style.width = ((i + 1) / FLAT.length * 100).toFixed(2) + '%';
+    document.title = `${f.t} — Театр теней`;
+    moveRuler(f);
+    let html = cache[f.file];
+    if (!html) { cache[f.file] = html = await (await fetch(SRC + f.file)).text(); }
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const art = doc.querySelector('.chapter-block') || doc.body;
+    reader.textContent = '';
+    const slate = el('div', 'slate');
+    slate.innerHTML =
+      `<div class="r1"><span>Часть ${esc(f.part.roman)}</span><span class="ch">Глава ${esc(f.ch.n)}</span>` +
+      `<span class="ch">${esc(f.ch.t)}</span><span class="ch">${f.si === 0 ? 'начало главы' : 'сцена ' + (f.si + 1)}</span></div>` +
+      `<div class="r2"><h1>${esc(f.t)}</h1><span class="when">${esc(pretty(f.d) || '')}${f.p ? ' · ' + esc(f.p) : ''}</span></div>`;
+    reader.appendChild(slate);
+
+    const sub = art.querySelector('p.subhead');
+    if (sub) {
+      const addr = el('div', 'addr');
+      const lines = sub.innerHTML.split(/<br\s*\/?>/i).map((x) => x.replace(/<[^>]+>/g, '').trim()).filter(Boolean);
+      addr.innerHTML = `<span class="lbl">Адрес дела</span>${esc(lines.join(' · '))}`;
+      reader.appendChild(addr);
+    }
+    for (const node of art.children) {
+      if (node.tagName === 'P' && node.classList.contains('subhead')) continue;
+      if (node.classList.contains('scenediv')) { reader.appendChild(el('div', 'seam')); continue; }
+      if (node.classList.contains('document')) { reader.appendChild(docPanel(node)); continue; }
+      const p = el('p', 'p'); p.innerHTML = node.innerHTML; reader.appendChild(p);
+    }
+    reader.parentElement.classList.remove('in');
+    if (!hitQ) plane.scrollTop = 0;
+    requestAnimationFrame(() => reader.parentElement.classList.add('in'));
+    if (hitQ) highlight(hitQ);
+  }
+
+  function docPanel(node) {
+    const box = el('div', 'doc');
+    const lines = [...node.querySelectorAll('.doc-line')];
+    const head = lines.slice(0, 2).map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' · ');
+    const b = el('div', 'doc-b');
+    lines.forEach((l) => { const p = el('p'); p.innerHTML = l.innerHTML; b.appendChild(p); });
+    const h = el('div', 'doc-h');
+    h.innerHTML = `<span>Документ</span><span>${esc(head).slice(0, 90)}</span><span>${lines.length} стр. — развернуть</span>`;
+    box.append(h, b);
+    box.addEventListener('click', () => {
+      box.classList.toggle('open');
+      h.querySelector('span:last-child').textContent = box.classList.contains('open') ? 'свернуть' : `${lines.length} стр. — развернуть`;
+    });
+    return box;
+  }
+
+  /* ─────────── подсветка совпадений ─────────── */
+  function highlight(q) {
+    const needle = q.trim().toLowerCase(); if (needle.length < 2) return;
+    const walk = document.createTreeWalker(reader, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement.closest('.slate') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+    let first = null;
+    for (const n of nodes) {
+      const low = n.nodeValue.toLowerCase();
+      if (!low.includes(needle)) continue;
+      const frag = document.createDocumentFragment(); let pos = 0, k;
+      while ((k = low.indexOf(needle, pos)) !== -1) {
+        frag.append(n.nodeValue.slice(pos, k));
+        const m = el('mark', 'hit', n.nodeValue.slice(k, k + needle.length));
+        if (!first) first = m;
+        frag.append(m); pos = k + needle.length;
+      }
+      frag.append(n.nodeValue.slice(pos));
+      n.parentNode.replaceChild(frag, n);
+    }
+    if (first) first.scrollIntoView({ block: 'center', behavior: 'auto' });
+  }
+
+  /* ─────────── панель ─────────── */
+  const panel = realEl('#panel'), scrim = realEl('#scrim'), tabs = realEl('#tabs'), pbody = realEl('#pbody');
+  let panelMode = null, tab = 'chrono';
+  function closePanel() { panel.classList.remove('on'); scrim.classList.remove('on'); panelMode = null; }
+  function openPanel(mode, t) {
+    panelMode = mode; tab = t || 'chrono';
+    panel.classList.add('on'); scrim.classList.add('on');
+    drawPanel();
+  }
+  realEl('#btnClose').addEventListener('click', closePanel);
+  scrim.addEventListener('click', closePanel);
+  realEl('#btnToc').addEventListener('click', () => openPanel('toc'));
+  realEl('#btnDeal').addEventListener('click', () => openPanel('deal', 'chrono'));
+  realEl('#btnFind').addEventListener('click', () => openPanel('find'));
+
+  function drawPanel() {
+    const title = realEl('#panelTitle');
+    tabs.innerHTML = ''; pbody.textContent = '';
+    if (panelMode === 'find') {
+      title.textContent = 'Поиск по роману';
+      const q = el('input', 'q'); q.placeholder = 'слово, имя, место, гриф…'; q.value = store.q || '';
+      pbody.appendChild(q);
+      const out = el('div'); pbody.appendChild(out);
+      const run = () => { store.q = q.value; save(); results(q.value, out); };
+      q.addEventListener('input', run);
+      setTimeout(() => q.focus(), 60);
+      run();
+      return;
+    }
+    if (panelMode === 'deal') {
+      title.textContent = 'Дело';
+      tabBtns([['chrono', 'Хронология'], ['geo', 'География'], ['parts', 'Части']]);
+      return;
+    }
+    title.textContent = 'Содержание';
+    BOOK.parts.forEach((p) => {
+      pbody.appendChild(el('div', 'gh', `Часть ${p.roman} · ${p.title}${p.dates ? ' · ' + p.dates : ''}`));
+      p.chapters.forEach((ch) => {
+        const list = FLAT.filter((f) => f.part === p && f.ch === ch);
+        if (!list.length) return;
+        pbody.appendChild(el('div', 'gh sub', `Глава ${ch.n} · ${ch.t}`));
+        list.forEach((f) => pbody.appendChild(sceneRow(f, `${esc(pretty(f.d) || '')}${f.p ? ' · ' + esc(f.p) : ''}`)));
+      });
+    });
+  }
+  function tabBtns(pairs) {
+    tabs.innerHTML = '';
+    pairs.forEach(([k, label]) => {
+      const b = el('button', tab === k ? 'on' : '', label);
+      b.addEventListener('click', () => { tab = k; drawPanel(); });
+      tabs.appendChild(b);
+    });
+    if (tab === 'chrono') {
+      const list = [...FLAT].sort((a, b) => (a.ts == null ? 0 : a.ts) - (b.ts == null ? 0 : b.ts));
+      pbody.appendChild(rowsBlock('По времени действия', list, (f) => `${esc(pretty(f.d) || '—')}${f.p ? ' · ' + esc(f.p) : ''}`));
+    } else if (tab === 'geo') {
+      const by = new Map();
+      FLAT.forEach((f) => { const k = f.p || '—'; if (!by.has(k)) by.set(k, []); by.get(k).push(f); });
+      const g = el('div');
+      [...by.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([place, list]) => {
+        g.appendChild(el('div', 'gh', `${place} · ${list.length}`));
+        list.forEach((f) => g.appendChild(sceneRow(f, `${esc(pretty(f.d) || '')}`)));
+      });
+      pbody.appendChild(g);
+    } else {
+      const g = el('div');
+      BOOK.parts.forEach((p) => {
+        const list = FLAT.filter((f) => f.part === p);
+        g.appendChild(el('div', 'gh', `Часть ${p.roman} · ${p.title} · ${list.length} сцен · ${p.dates || ''}`));
+        list.forEach((f) => g.appendChild(sceneRow(f, `${esc(pretty(f.d) || '')}`)));
+      });
+      pbody.appendChild(g);
+    }
+  }
+  function rowsBlock(head, list, meta) {
+    const g = el('div'); g.appendChild(el('div', 'gh', `${head} · ${list.length}`));
+    list.forEach((f) => g.appendChild(sceneRow(f, meta(f))));
+    return g;
+  }
+  function sceneRow(f, meta) {
+    const r = el('div', 'row');
+    r.innerHTML = `<span class="k">${f.i + 1}</span><span class="t">${esc(f.t)}</span><span class="m">${meta}</span>`;
+    r.title = `${f.part.title} · глава ${f.ch.n} ${f.ch.t}`;
+    r.addEventListener('click', () => { closePanel(); go(f.i); });
+    return r;
+  }
+
+  /* ─────────── поиск ─────────── */
+  function results(q, out) {
+    out.textContent = '';
+    const needle = q.trim().toLowerCase();
+    if (needle.length < 2) { out.appendChild(el('div', 'empty', 'Два знака и больше. Ищет по всему тексту: прозе, документам, шапкам сцен.')); return; }
+    let n = 0;
+    for (const s of IDX) {
+      const low = s.x.toLowerCase();
+      let k = low.indexOf(needle);
+      if (k === -1) continue;
+      n++;
+      if (n > 120) break;
+      const a = Math.max(0, k - 90), b = Math.min(s.x.length, k + needle.length + 150);
+      const before = (a > 0 ? '…' : '') + s.x.slice(a, k);
+      const mid = s.x.slice(k, k + needle.length);
+      const after = s.x.slice(k + needle.length, b) + (b < s.x.length ? '…' : '');
+      const d = el('div', 'res');
+      d.innerHTML = `<div class="rh"><span class="n">${s.i + 1}</span><span>Часть ${esc(s.r)} · ${esc(s.ch)}</span>` +
+        `<span>${esc(pretty(s.d) || '')}${s.p ? ' · ' + esc(s.p) : ''}</span></div>` +
+        `<div class="rx">${esc(before)}<mark>${esc(mid)}</mark>${esc(after)}</div>`;
+      d.addEventListener('click', () => { closePanel(); go(s.i, q); });
+      out.appendChild(d);
+    }
+    if (!n) out.appendChild(el('div', 'empty', 'Ничего не найдено.'));
+  }
+
+  /* ─────────── размер текста, клавиши ─────────── */
+  function applyFs() {
+    document.documentElement.style.setProperty('--fs', (store.fs || 19.5) + 'px');
+    document.documentElement.style.setProperty('--measure', (store.measure || 66) + 'ch');
+  }
+  realEl('#btnPlus').addEventListener('click', () => { store.fs = Math.min(30, (store.fs || 19.5) + 0.5); save(); applyFs(); });
+  realEl('#btnMinus').addEventListener('click', () => { store.fs = Math.max(14, (store.fs || 19.5) - 0.5); save(); applyFs(); });
+  const narrower = () => { store.measure = Math.max(40, (store.measure || 66) - 6); save(); applyFs(); };
+  const wider = () => { store.measure = Math.min(132, (store.measure || 66) + 6); save(); applyFs(); };
+  realEl('#btnNarrow').addEventListener('click', narrower);
+  realEl('#btnWide').addEventListener('click', wider);
+
+  addEventListener('keydown', (e) => {
+    const typing = e.target.tagName === 'INPUT';
+    if (e.key === 'Escape') return closePanel();
+    if (typing) return;
+    if (e.key === '/' || (e.key === 'f' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); return openPanel('find'); }
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); return go(cur + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); return go(cur - 1); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') return;
+    if (e.key === 'c' || e.key === 'C') return openPanel('toc');
+    if (e.key === 'd' || e.key === 'D') return openPanel('deal', 'chrono');
+    if (e.key === '[') { e.preventDefault(); return narrower(); }
+    if (e.key === ']') { e.preventDefault(); return wider(); }
+    if (e.key === '-' || e.key === '_') { e.preventDefault(); return realEl('#btnMinus').click(); }
+    if (e.key === '=' || e.key === '+') { e.preventDefault(); return realEl('#btnPlus').click(); }
+  });
+})();
