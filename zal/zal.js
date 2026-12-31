@@ -157,6 +157,26 @@
       if (node.classList.contains('document')) { reader.appendChild(docPanel(node)); continue; }
       const p = el('p', 'p'); p.innerHTML = node.innerHTML; reader.appendChild(p);
     }
+
+    // куда идти дальше: влево — назад, вправо — продолжить, вверх — содержание
+    const prev = FLAT[i - 1], next = FLAT[i + 1];
+    const foot = el('nav', 'footnav');
+    foot.innerHTML =
+      '<div class="fn-r">' +
+        '<button class="fn prev"' + (prev ? '' : ' disabled') + '>' +
+          '<span class="ar">←</span><span class="lb">назад</span>' +
+          '<span class="ti">' + (prev ? esc(prev.t) : 'начало романа') + '</span></button>' +
+        '<button class="fn toc"><span class="ar">↑</span><span class="lb">содержание</span></button>' +
+        '<button class="fn next"' + (next ? '' : ' disabled') + '>' +
+          '<span class="ar">→</span><span class="lb">' + (next ? 'продолжить' : 'конец романа') + '</span>' +
+          '<span class="ti">' + (next ? esc(next.t) : 'дальше сцен нет') + '</span></button>' +
+      '</div>' +
+      '<div class="fn-n">сцена ' + (i + 1) + ' из ' + FLAT.length + ' · конец сцены</div>';
+    foot.querySelector('.prev').addEventListener('click', () => { if (prev) go(i - 1); });
+    foot.querySelector('.next').addEventListener('click', () => { if (next) go(i + 1); });
+    foot.querySelector('.toc').addEventListener('click', () => openPanel('toc'));
+    reader.appendChild(foot);
+
     reader.parentElement.classList.remove('in');
     if (!hitQ) plane.scrollTop = 0;
     requestAnimationFrame(() => reader.parentElement.classList.add('in'));
