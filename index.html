@@ -47,6 +47,8 @@
     /* как лежит фотография машинки */
     --fit-x:50%;
     --fit-y:16%;
+    /* насколько сдвинуть кадр вправо, чтобы машинка ушла из-под текста */
+    --shift-x:12%;
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
@@ -76,8 +78,9 @@
     animation: sceneIn 2.6s cubic-bezier(.2,.7,.3,1) .1s both,
                sceneBreathe 11s ease-in-out 2.7s infinite;
   }
-  /* картинка — в <picture>: три веса одного снимка, браузер берёт самый лёгкий */
-  .scene picture{ display:block; position:absolute; inset:0; }
+  /* картинка — в <picture>: три веса одного снимка, браузер берёт самый лёгкий.
+     сдвиг вправо: слева под текстом остаётся чистая темнота, машинка уходит за текст */
+  .scene picture{ display:block; position:absolute; inset:0; transform: translateX(var(--shift-x,0)); }
   /* мягкая тень под текстом — только слева внизу, луч не трогаем */
   .scene::after{
     content:""; position:absolute; inset:0; pointer-events:none;
@@ -106,7 +109,11 @@
     letter-spacing:.28em; text-transform:uppercase;
     color:var(--gold-dim);
   }
-  .top-row .lab{ opacity:0; animation: fadeUp .9s ease-out .85s forwards; }
+  .top-row .lab{ display:inline-flex; align-items:center; gap:clamp(10px,1.3vw,15px);
+                 opacity:0; animation: fadeUp .9s ease-out .85s forwards; }
+  /* личный знак — золотая колба с узлом: стоит слева от подписи лаборатории */
+  .top-row .mark{ display:block; height:clamp(36px,3.5vw,46px); width:auto; opacity:.95;
+                  filter: drop-shadow(0 0 10px rgba(233,205,130,.18)); }
   .top-row .site{ opacity:0; animation: fadeUp .9s ease-out 1s forwards; letter-spacing:.2em; white-space:nowrap; }
 
   .middle{
@@ -294,7 +301,7 @@
 
   /* ---------- узкий экран ---------- */
   @media (max-width: 900px){
-    :root{ --fit-x:58%; --fit-y:62%; }
+    :root{ --fit-x:58%; --fit-y:62%; --shift-x:0%; }
     /* на узком экране машинка — сцена внизу, текст сверху по чистому тёмному */
     .scene{ inset:auto 0 0 0; height:54vh; }
     .middle{ align-items:flex-start; padding: 5vh 0 3vh; }
@@ -328,7 +335,7 @@
   <main class="stage">
 
     <div class="top-row">
-      <span class="lab">Творческая лаборатория<br>Дмитрия Ильина</span>
+      <span class="lab"><img class="mark" src="assets/colba8-znak.png" alt="Colba8" width="34" height="41"><span>Творческая лаборатория<br>Дмитрия Ильина</span></span>
       <span class="site">colba8.ru</span>
     </div>
 
