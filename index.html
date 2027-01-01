@@ -3,8 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Театр теней — Дмитрий Ильин. Творческая лаборатория</title>
+<title>Театр теней — роман Дмитрия Ильина</title>
 <meta name="description" content="«Театр теней» — роман в 8 частях Дмитрия Ильина. Роман о людях, которые работают шпионами, и о семье, где нет ни одного родственника.">
+<link rel="canonical" href="https://colba8.ru/">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Дмитрий Ильин">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Театр теней — Дмитрий Ильин">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:title" content="Театр теней — роман Дмитрия Ильина">
+<meta property="og:description" content="«Театр теней» — роман в 8 частях Дмитрия Ильина. Роман о людях, которые работают шпионами, и о семье, где нет ни одного родственника.">
+<meta property="og:url" content="https://colba8.ru/">
+<meta property="og:image" content="https://colba8.ru/assets/machine.png">
+<meta name="theme-color" content="#04060a">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Book","name":"Театр теней","author":{"@type":"Person","name":"Дмитрий Ильин"},"inLanguage":"ru","bookFormat":"https://schema.org/EBook","description":"Роман в восьми частях о людях, которые работают шпионами, и о семье, где нет ни одного родственника.","url":"https://colba8.ru/","hasPart":[{"@type":"CreativeWork","name":"Часть I. ВТОРОЙ ЗВОНОК"},{"@type":"CreativeWork","name":"Часть II. ВНЕ ИГРЫ"},{"@type":"CreativeWork","name":"Часть III. ОДУВАНЧИКИ"},{"@type":"CreativeWork","name":"Часть IV. МАТЬ"},{"@type":"CreativeWork","name":"Часть V. НАСТОЯЩИЙ ДЕНЬ РОЖДЕНИЯ"},{"@type":"CreativeWork","name":"Часть VI. ОЛЬГА: ЛИЧНОЕ ДЕЛО"},{"@type":"CreativeWork","name":"Часть VII. ПОД ЛИПАМИ"},{"@type":"CreativeWork","name":"Часть VIII. УЗЕЛ"}]}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230c1319'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' fill='%23e9cd82' text-anchor='middle'%3E%D0%A2%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -192,6 +204,22 @@
   .door:hover::before, .door:hover::after,
   .door:focus-visible::before, .door:focus-visible::after{ border-color: var(--gold-bright); }
 
+  /* ---------- третья дорога: тем же текстом, но по главам ---------- */
+  .plainlink{
+    margin: clamp(16px,2.4vw,26px) 0 0;
+    font-family:var(--f-type);
+    font-size: clamp(.6rem,.95vw,.68rem);
+    letter-spacing:.26em; text-transform:uppercase;
+    opacity:0; transform: translateY(8px);
+    animation: fadeUp 1s ease-out 3.35s forwards;
+  }
+  .plainlink a{
+    color: rgba(233,225,205,.66); text-decoration:none;
+    border-bottom:1px solid transparent;
+    transition: color .35s ease, border-color .35s ease;
+  }
+  .plainlink a:hover, .plainlink a:focus-visible{ color:var(--gold-bright); border-bottom-color:var(--gold-dim); outline:none; }
+
   /* ---------- витрина книги: страницы печатного макета ---------- */
   .bt{ position:fixed; inset:0; z-index:70; display:none; }
   .bt.on{ display:block; }
@@ -268,7 +296,7 @@
   }
   @media (prefers-reduced-motion: reduce){
     *{ animation-duration:.01ms !important; animation-delay:0s !important; }
-    h1 .ch, .kicker, .blurb, .doors, .top-row .lab, .top-row .site, .rule{ opacity:1; transform:none; }
+    h1 .ch, .kicker, .blurb, .doors, .plainlink, .top-row .lab, .top-row .site, .rule{ opacity:1; transform:none; }
     .rule{ width:min(340px,88%); }
     .caret{ animation:none; opacity:1; }
     .scene img{ opacity:1; }
@@ -314,6 +342,8 @@
             <span class="da" aria-hidden="true">▤</span>
           </button>
         </div>
+
+        <p class="plainlink"><a href="/zal/oglas/">Читать текстом — содержание романа</a></p>
       </div>
     </div>
 

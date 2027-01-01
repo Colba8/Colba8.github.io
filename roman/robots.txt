@@ -1,6 +1,0 @@
-user-agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /private/
-Host: https://colba8.ru
-Sitemap: https://colba8.ru/sitemap.xml

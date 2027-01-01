@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Театр теней — зал</title>
+<link rel="canonical" href="https://colba8.ru/zal/">
+<meta name="robots" content="noindex, follow">
+<meta name="description" content="Зал «Театра теней» — экранное чтение романа Дмитрия Ильина: шкала по тексту, дело, поиск по всем 121 сцене.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Театр теней — Дмитрий Ильин">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:title" content="Театр теней — зал">
+<meta property="og:description" content="Экранное чтение романа Дмитрия Ильина «Театр теней»: шкала по тексту, дело, поиск по всем 121 сцене.">
+<meta property="og:url" content="https://colba8.ru/zal/">
+<meta name="theme-color" content="#0e0f12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230c1319'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' fill='%23e9cd82' text-anchor='middle'%3E%D0%A2%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -304,6 +314,14 @@ html[data-enter] .prog{ animation: barIn .9s ease-out .34s both; }
   html[data-enter] .veil-in{ opacity:0; }
   html[data-enter] .bar, html[data-enter] .stage, html[data-enter] .prog{ opacity:1; transform:none; filter:none; }
 }
+/* ─────────── если скриптов нет: зал не собирается, но роман остаётся ─────────── */
+.nojs{position:fixed;inset:var(--bar) 0 0 0;z-index:80;overflow:auto;padding:14vh 22px 40px;
+  background:var(--board);color:var(--ink);text-align:center;font-family:var(--f-text)}
+.nojs h1{font-family:var(--f-disp);font-weight:400;font-size:calc(var(--fs) * 1.7);line-height:1.1;
+  letter-spacing:.05em;margin:0 0 20px}
+.nojs p{max-width:46ch;margin:0 auto 14px;color:var(--ink-2);line-height:var(--lh)}
+.nojs a{color:var(--amber-2);text-decoration:none;border-bottom:1px solid var(--amber-dim)}
+.nojs a:hover{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -322,6 +340,16 @@ html[data-enter] .prog{ animation: barIn .9s ease-out .34s both; }
   <button id="btnNarrow" class="arrow" title="уже колонка (клавиша [)">⇤</button>
   <button id="btnWide" class="arrow" title="шире колонка (клавиша ])">⇥</button>
 </div>
+
+<noscript>
+  <div class="nojs">
+    <h1>Театр теней</h1>
+    <p>Зал — экранное чтение: он собирает сцены на ходу и потому требует скриптов.
+       Тем же текстом роман читается по главам — без скриптов и без прибора.</p>
+    <p><a href="/zal/oglas/">Содержание: восемь частей, 53 главы, 121 сцена</a></p>
+  </div>
+</noscript>
+
 <div class="prog" id="prog"></div>
 
 <div class="stage">
