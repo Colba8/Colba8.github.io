@@ -17,7 +17,7 @@
     return many;
   };
 
-  let BOOK = null, FLAT = [], IDX = [], cache = {};
+  let BOOK = null, FLAT = [], IDX = null, cache = {};
   let cur = 0, hitQ = '';
   const LS = 'teatr:zal:v1';
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
@@ -49,14 +49,13 @@
   }
 
   function boot() {
-    return Promise.all([load(SRC + 'book.json'), load('search.json')])
-      .then(([b, idx]) => {
-        BOOK = b; IDX = idx.scenes;
-        IDX.forEach((s) => { s.xn = norm(s.x || ''); });   // нормализуем текст один раз при загрузке
+    return load(SRC + 'book.json')
+      .then((b) => {
+        BOOK = b;
         FLAT = [];
         b.parts.forEach((p) => p.chapters.forEach((ch) => ch.scenes.forEach((sc, si) => {
-          const x = IDX[FLAT.length] || {};
-          FLAT.push(Object.assign({}, x, sc, { ts: x.ts, d: x.d || sc.d, p: x.p || sc.p, x: x.x || '', part: p, ch, si, i: FLAT.length }));
+          FLAT.push(Object.assign({}, sc, { ts: sc.ts, d: sc.d || '', p: sc.p || '',
+                                            part: p, ch, si, i: FLAT.length }));
         })));
         buildRuler();
         applyFs();
@@ -64,6 +63,21 @@
       });
   }
   boot().catch(showLoadError);
+
+  /* ─────────── индекс поиска ───────────
+     Текст романа целиком — 1,1 МБ. Читателю он нужен, только когда он ищет,
+     поэтому грузим его при первом открытии поиска, а не при входе в зал. */
+  let idxP = null;
+  function loadIndex() {
+    if (!idxP) {
+      idxP = load('search.json').then((idx) => {
+        IDX = idx.scenes;
+        IDX.forEach((s) => { s.xn = norm(s.x || ''); });   // нормализуем текст один раз
+        return IDX;
+      }).catch((e) => { idxP = null; throw e; });
+    }
+    return idxP;
+  }
 
   addEventListener('hashchange', route);
   function route() {
@@ -356,7 +370,7 @@
       const q = el('input', 'q'); q.placeholder = 'слово, имя, место, гриф…'; q.value = store.q || '';
       pbody.appendChild(q);
       const out = el('div'); pbody.appendChild(out);
-      const run = () => { store.q = q.value; save(); results(q.value, out); };
+      const run = () => { store.q = q.value; save(); const my = ++resSeq; results(q.value, out, my); };
       q.addEventListener('input', run);
       setTimeout(() => q.focus(), 60);
       run();
@@ -428,10 +442,22 @@
 
   /* ─────────── поиск ─────────── */
   const LIMIT = 120;
-  function results(q, out) {
+  let resSeq = 0;
+  async function results(q, out, seq) {
     out.textContent = '';
     const needle = norm(q.trim());
     if (needle.length < 2) { out.appendChild(el('div', 'empty', 'Два знака и больше. Ищет по всему тексту: прозе, документам, шапкам сцен — и не различает «ё» и «е».')); return; }
+    if (!IDX) {
+      out.appendChild(el('div', 'empty', 'Готовлю поиск…'));
+      try { await loadIndex(); } catch (e) {
+        if (seq !== resSeq) return;
+        out.textContent = '';
+        out.appendChild(el('div', 'empty', 'Поиск не загрузился — проверьте связь и обновите страницу.'));
+        return;
+      }
+      if (seq !== resSeq) return;
+      out.textContent = '';
+    }
     const hits = [];
     for (const s of IDX) {
       const low = s.xn != null ? s.xn : norm(s.x);
