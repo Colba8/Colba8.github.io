@@ -109,12 +109,12 @@
     letter-spacing:.28em; text-transform:uppercase;
     color:var(--gold-dim);
   }
-  .top-row .lab{ display:inline-flex; align-items:center; gap:clamp(10px,1.3vw,15px);
-                 opacity:0; animation: fadeUp .9s ease-out .85s forwards; }
-  /* личный знак — золотая колба с узлом: стоит слева от подписи лаборатории */
-  .top-row .mark{ display:block; height:clamp(36px,3.5vw,46px); width:auto; opacity:.95;
-                  filter: drop-shadow(0 0 10px rgba(233,205,130,.18)); }
-  .top-row .site{ opacity:0; animation: fadeUp .9s ease-out 1s forwards; letter-spacing:.2em; white-space:nowrap; }
+  .top-row .lab{ opacity:0; animation: fadeUp .9s ease-out .85s forwards; }
+  /* личный знак — золотая колба с узлом: в правом верхнем углу, над названием сайта */
+  .top-row .site{ display:inline-flex; flex-direction:column; align-items:center; gap:clamp(6px,.9vw,10px);
+                  opacity:0; animation: fadeUp .9s ease-out 1s forwards; letter-spacing:.2em; white-space:nowrap; }
+  .top-row .mark{ display:block; height:clamp(78px,7.6vw,100px); width:auto; opacity:.95;
+                  filter: drop-shadow(0 0 14px rgba(233,205,130,.2)); }
 
   .middle{
     flex:1 1 auto;
@@ -302,6 +302,8 @@
   /* ---------- узкий экран ---------- */
   @media (max-width: 900px){
     :root{ --fit-x:58%; --fit-y:62%; --shift-x:0%; }
+    /* знак на телефоне — умереннее, чтобы не съедал угол */
+    .top-row .mark{ height:clamp(56px,12vw,80px); }
     /* на узком экране машинка — сцена внизу, текст сверху по чистому тёмному */
     .scene{ inset:auto 0 0 0; height:54vh; }
     .middle{ align-items:flex-start; padding: 5vh 0 3vh; }
@@ -335,8 +337,8 @@
   <main class="stage">
 
     <div class="top-row">
-      <span class="lab"><img class="mark" src="assets/colba8-znak.png" alt="Colba8" width="34" height="41"><span>Творческая лаборатория<br>Дмитрия Ильина</span></span>
-      <span class="site">colba8.ru</span>
+      <span class="lab">Творческая лаборатория<br>Дмитрия Ильина</span>
+      <span class="site"><img class="mark" src="assets/colba8-znak.png" alt="Colba8" width="84" height="100"><span>colba8.ru</span></span>
     </div>
 
     <div class="middle">
