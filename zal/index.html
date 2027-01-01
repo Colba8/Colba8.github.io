@@ -6,12 +6,12 @@
 <title>Театр теней — зал</title>
 <link rel="canonical" href="https://colba8.ru/zal/">
 <meta name="robots" content="noindex, follow">
-<meta name="description" content="Зал «Театра теней» — экранное чтение романа Дмитрия Ильина: шкала по тексту, дело, поиск по всем 121 сцене.">
+<meta name="description" content="Зал «Театра теней» — экранное чтение романа Дмитрия Ильина: шкала по тексту, дело, поиск по 121 сцене.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Театр теней — Дмитрий Ильин">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:title" content="Театр теней — зал">
-<meta property="og:description" content="Экранное чтение романа Дмитрия Ильина «Театр теней»: шкала по тексту, дело, поиск по всем 121 сцене.">
+<meta property="og:description" content="Экранное чтение романа Дмитрия Ильина «Театр теней»: шкала по тексту, дело, поиск по 121 сцене.">
 <meta property="og:url" content="https://colba8.ru/zal/">
 <meta name="theme-color" content="#0e0f12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230c1319'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' fill='%23e9cd82' text-anchor='middle'%3E%D0%A2%3C/text%3E%3C/svg%3E">
@@ -266,6 +266,18 @@ mark.hit{background:rgba(217,164,65,.26);color:var(--strong);border-bottom:1px s
 .res .rx{font-family:var(--f-text);font-size:13.6px;line-height:1.55;color:var(--ink-2);margin-top:5px}
 .res .rx mark{background:rgba(217,164,65,.22);color:var(--strong)}
 .empty{color:var(--svc);padding:20px 8px;font-family:var(--f-text);font-size:var(--ui)}
+.rcount{font-family:var(--f-ui);font-size:calc(var(--ui) - 1px);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--svc);padding:16px 8px 8px;border-bottom:1px solid var(--line)}
+.loaderr{max-width:52ch;margin:9vh auto 0}
+.loaderr h1{font-family:var(--f-disp);font-weight:400;font-size:calc(var(--fs) * 1.45);line-height:1.1;
+  margin:0 0 .55em;color:var(--strong)}
+.loaderr p{font-family:var(--f-text);font-size:var(--fs);line-height:1.62;color:var(--ink-2);margin:0 0 1em}
+.loaderr .le-t{margin-top:1.5em;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.loaderr button{font-family:var(--f-ui);font-size:var(--ui);letter-spacing:.12em;text-transform:uppercase;
+  padding:10px 18px;background:transparent;border:1px solid var(--amber-dim);color:var(--amber-2);cursor:pointer}
+.loaderr button:hover{background:var(--hover)}
+.loaderr a{color:var(--amber-2);font-family:var(--f-ui);font-size:var(--ui);letter-spacing:.06em}
+.loaderr .le-w{font-family:var(--f-ui);font-size:calc(var(--ui) - 2px);color:var(--svc);word-break:break-word}
 @media(max-width:860px){
   /* шкала остаётся, но узкой: без подписей, только ось, деления и маркер */
   :root{--ruler:44px}

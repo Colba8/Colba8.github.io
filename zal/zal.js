@@ -6,6 +6,16 @@
   const el = (t, c, txt) => { const n = document.createElement(t); if (c) n.className = c; if (txt != null) n.textContent = txt; return n; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const N = (v) => (v == null ? '' : v);
+  /* ё и е — одна буква для поиска: в романе «ё» пишется везде, где нужно,
+     но читатель ищет и «счет», и «счёт». Замена 1:1, поэтому места совпадений
+     в исходной строке не съезжают и подсветка остаётся точной. */
+  const norm = (s) => String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е');
+  const plural = (n, one, few, many) => {
+    const a = n % 10, b = n % 100;
+    if (a === 1 && b !== 11) return one;
+    if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
+    return many;
+  };
 
   let BOOK = null, FLAT = [], IDX = [], cache = {};
   let cur = 0, hitQ = '';
@@ -17,18 +27,43 @@
   const realEl = (s) => document.querySelector(s);
 
   /* ─────────── загрузка ─────────── */
-  Promise.all([fetch(SRC + 'book.json').then((r) => r.json()), fetch('search.json').then((r) => r.json())])
-    .then(([b, idx]) => {
-      BOOK = b; IDX = idx.scenes;
-      FLAT = [];
-      b.parts.forEach((p) => p.chapters.forEach((ch) => ch.scenes.forEach((sc, si) => {
-        const x = IDX[FLAT.length] || {};
-        FLAT.push(Object.assign({}, x, sc, { ts: x.ts, d: x.d || sc.d, p: x.p || sc.p, x: x.x || '', part: p, ch, si, i: FLAT.length }));
-      })));
-      buildRuler();
-      applyFs();
-      route();
-    });
+  const load = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' → ' + r.status); return r.json(); });
+
+  /* Если связь пропала, зал не должен остаться пустым: показываем выход. */
+  function showLoadError(why) {
+    reader.textContent = '';
+    const box = el('div', 'loaderr');
+    box.innerHTML =
+      '<h1>Зал не открылся</h1>' +
+      '<p>Текст романа не загрузился — похоже, пропала связь. Ничего не потеряно: ' +
+      'роман целиком лежит в текстовом издании, по главам.</p>' +
+      '<p class="le-t"><button id="btnRetry" type="button">Повторить</button> ' +
+      '<a href="/zal/oglas/">читать по главам</a></p>' +
+      (why ? '<p class="le-w">' + esc(String(why)) + '</p>' : '');
+    reader.appendChild(box);
+    const b = realEl('#btnRetry');
+    if (b) b.addEventListener('click', () => location.reload());
+    const bar = realEl('#barCase');
+    if (bar) bar.textContent = 'связь потеряна';
+    document.title = 'Зал не открылся — Театр теней';
+  }
+
+  function boot() {
+    return Promise.all([load(SRC + 'book.json'), load('search.json')])
+      .then(([b, idx]) => {
+        BOOK = b; IDX = idx.scenes;
+        IDX.forEach((s) => { s.xn = norm(s.x || ''); });   // нормализуем текст один раз при загрузке
+        FLAT = [];
+        b.parts.forEach((p) => p.chapters.forEach((ch) => ch.scenes.forEach((sc, si) => {
+          const x = IDX[FLAT.length] || {};
+          FLAT.push(Object.assign({}, x, sc, { ts: x.ts, d: x.d || sc.d, p: x.p || sc.p, x: x.x || '', part: p, ch, si, i: FLAT.length }));
+        })));
+        buildRuler();
+        applyFs();
+        route();
+      });
+  }
+  boot().catch(showLoadError);
 
   addEventListener('hashchange', route);
   function route() {
@@ -276,14 +311,14 @@
 
   /* ─────────── подсветка совпадений ─────────── */
   function highlight(q) {
-    const needle = q.trim().toLowerCase(); if (needle.length < 2) return;
+    const needle = norm(q.trim()); if (needle.length < 2) return;
     const walk = document.createTreeWalker(reader, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (n.parentElement.closest('.slate') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
     let first = null;
     for (const n of nodes) {
-      const low = n.nodeValue.toLowerCase();
+      const low = norm(n.nodeValue);
       if (!low.includes(needle)) continue;
       const frag = document.createDocumentFragment(); let pos = 0, k;
       while ((k = low.indexOf(needle, pos)) !== -1) {
@@ -392,17 +427,24 @@
   }
 
   /* ─────────── поиск ─────────── */
+  const LIMIT = 120;
   function results(q, out) {
     out.textContent = '';
-    const needle = q.trim().toLowerCase();
-    if (needle.length < 2) { out.appendChild(el('div', 'empty', 'Два знака и больше. Ищет по всему тексту: прозе, документам, шапкам сцен.')); return; }
-    let n = 0;
+    const needle = norm(q.trim());
+    if (needle.length < 2) { out.appendChild(el('div', 'empty', 'Два знака и больше. Ищет по всему тексту: прозе, документам, шапкам сцен — и не различает «ё» и «е».')); return; }
+    const hits = [];
     for (const s of IDX) {
-      const low = s.x.toLowerCase();
-      let k = low.indexOf(needle);
+      const low = s.xn != null ? s.xn : norm(s.x);
+      const k = low.indexOf(needle);
       if (k === -1) continue;
-      n++;
-      if (n > 120) break;
+      hits.push([s, k]);
+    }
+    if (!hits.length) { out.appendChild(el('div', 'empty', 'Ничего не найдено. Поиск идёт по всему тексту и не различает «ё» и «е».')); return; }
+    const c = el('div', 'rcount');
+    c.textContent = 'Найдено: ' + hits.length + ' ' + plural(hits.length, 'сцена', 'сцены', 'сцен') +
+      (hits.length > LIMIT ? ' · показаны первые ' + LIMIT : '');
+    out.appendChild(c);
+    for (const [s, k] of hits.slice(0, LIMIT)) {
       const a = Math.max(0, k - 90), b = Math.min(s.x.length, k + needle.length + 150);
       const before = (a > 0 ? '…' : '') + s.x.slice(a, k);
       const mid = s.x.slice(k, k + needle.length);
@@ -414,7 +456,6 @@
       d.addEventListener('click', () => { closePanel(); go(s.i, q); });
       out.appendChild(d);
     }
-    if (!n) out.appendChild(el('div', 'empty', 'Ничего не найдено.'));
   }
 
   /* ─────────── размер текста, клавиши ─────────── */
@@ -456,13 +497,21 @@
     const typing = e.target.tagName === 'INPUT';
     if (e.key === 'Escape') return closePanel();
     if (typing) return;
-    if (e.key === '/' || (e.key === 'f' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); return openPanel('find'); }
+    const mod = e.ctrlKey || e.metaKey || e.altKey;
+    /* поиск: «/» сам по себе либо Ctrl/Cmd+F — единственное сочетание с модификатором,
+       которое зал забирает себе; остальные с Ctrl/Cmd/Alt отдаём браузеру (Ctrl+C — копирование) */
+    if ((e.key === '/' && !mod) || (e.code === 'KeyF' && (e.ctrlKey || e.metaKey) && !e.altKey)) {
+      e.preventDefault(); return openPanel('find');
+    }
+    if (mod) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); return go(cur + 1); }
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); return go(cur - 1); }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') return;
-    if (e.key === 'c' || e.key === 'C') return openPanel('toc');
-    if (e.key === 'd' || e.key === 'D') return openPanel('deal', 'chrono');
-    if (e.key === 't' || e.key === 'T') return flipTheme();
+    /* буквенные подсказки — по физической клавише, иначе в русской раскладке
+       те же клавиши дают с/в/е и подсказки не исполняются */
+    if (e.code === 'KeyC') return openPanel('toc');
+    if (e.code === 'KeyD') return openPanel('deal', 'chrono');
+    if (e.code === 'KeyT') return flipTheme();
     if (e.key === '[') { e.preventDefault(); return narrower(); }
     if (e.key === ']') { e.preventDefault(); return wider(); }
     if (e.key === '-' || e.key === '_') { e.preventDefault(); return realEl('#btnMinus').click(); }
