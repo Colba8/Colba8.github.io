@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /zal/data/teatr-teney-full.txt
 
 Sitemap: https://colba8.ru/sitemap.xml
